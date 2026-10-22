@@ -1,11 +1,12 @@
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+
+import { router } from "expo-router";
 
 export default function HomeScreen() {
   const services = [
@@ -16,10 +17,7 @@ export default function HomeScreen() {
   ];
 
   function handleRequest() {
-    Alert.alert(
-      "eBarangay",
-      "The document request feature will be added in our next lesson.",
-    );
+    router.push("/request-document");
   }
 
   return (
@@ -29,6 +27,7 @@ export default function HomeScreen() {
 
       <View style={styles.welcomeCard}>
         <Text style={styles.heading}>Hello, Resident!</Text>
+
         <Text style={styles.description}>
           Access barangay services and track your requests conveniently.
         </Text>
