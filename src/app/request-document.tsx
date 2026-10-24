@@ -1,14 +1,16 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { supabase } from "../lib/supabase";
 
 const services = [
   "Barangay Clearance",
@@ -21,8 +23,9 @@ export default function RequestDocumentScreen() {
   const [selectedDocument, setSelectedDocument] = useState("");
   const [fullName, setFullName] = useState("");
   const [purpose, setPurpose] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit() {
+  async function handleSubmit() {
     if (!selectedDocument) {
       Alert.alert("Missing Document", "Please select a document.");
       return;
@@ -36,20 +39,68 @@ export default function RequestDocumentScreen() {
       return;
     }
 
-    Alert.alert(
-      "Request Prepared",
-      `Document: ${selectedDocument}\nName: ${fullName.trim()}\nPurpose: ${purpose.trim()}\n\nThis request has not been saved yet.`,
-      [
-        {
-          text: "OK",
-          onPress: () => {
-            setSelectedDocument("");
-            setFullName("");
-            setPurpose("");
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+
+    try {
+      // Get the currently signed-in resident.
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        Alert.alert(
+          "Login Required",
+          "Please sign in to your resident account before submitting a request.",
+        );
+        return;
+      }
+
+      // Save the request in Supabase.
+      const { error: insertError } = await supabase
+        .from("document_requests")
+        .insert({
+          document_type: selectedDocument,
+          full_name: fullName.trim(),
+          purpose: purpose.trim(),
+          user_id: user.id,
+        });
+
+      if (insertError) {
+        console.error("Request submission failed:", insertError.message);
+        Alert.alert(
+          "Submission Failed",
+          `Your request was not saved. ${insertError.message}`,
+        );
+        return;
+      }
+
+      Alert.alert(
+        "Request Submitted",
+        "Your document request has been saved successfully.",
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              setSelectedDocument("");
+              setFullName("");
+              setPurpose("");
+              router.back();
+            },
           },
-        },
-      ],
-    );
+        ],
+      );
+    } catch (error) {
+      console.error("Unexpected submission error:", error);
+      Alert.alert(
+        "Something Went Wrong",
+        "We couldn't submit your request. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -73,6 +124,7 @@ export default function RequestDocumentScreen() {
             selectedDocument === service && styles.selectedCard,
           ]}
           onPress={() => setSelectedDocument(service)}
+          disabled={isSubmitting}
         >
           <Text style={styles.serviceName}>{service}</Text>
           <Text style={styles.selectionMark}>
@@ -91,6 +143,7 @@ export default function RequestDocumentScreen() {
           value={fullName}
           onChangeText={setFullName}
           autoCapitalize="words"
+          editable={!isSubmitting}
         />
 
         <Text style={styles.label}>Purpose of Request</Text>
@@ -102,10 +155,19 @@ export default function RequestDocumentScreen() {
           multiline
           numberOfLines={4}
           textAlignVertical="top"
+          editable={!isSubmitting}
         />
 
-        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
-          <Text style={styles.submitButtonText}>Review Request</Text>
+        <TouchableOpacity
+          style={[styles.submitButton, isSubmitting && styles.disabledButton]}
+          onPress={handleSubmit}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.submitButtonText}>Submit Request</Text>
+          )}
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -194,6 +256,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     marginTop: 4,
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   submitButtonText: {
     color: "#FFFFFF",

@@ -1,14 +1,18 @@
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-
-import { router } from "expo-router";
+import { supabase } from "../lib/supabase";
 
 export default function HomeScreen() {
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
   const services = [
     "Barangay Clearance",
     "Certificate of Residency",
@@ -16,8 +20,63 @@ export default function HomeScreen() {
     "Certificate of Good Moral Character",
   ];
 
+  useEffect(() => {
+    let isActive = true;
+
+    async function checkSession() {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (!isActive) return;
+
+      if (error || !data.session) {
+        router.replace("/login");
+        return;
+      }
+
+      setCheckingAuth(false);
+    }
+
+    checkSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isActive) return;
+
+      if (!session) {
+        router.replace("/login");
+      } else {
+        setCheckingAuth(false);
+      }
+    });
+
+    return () => {
+      isActive = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   function handleRequest() {
     router.push("/request-document");
+  }
+
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      alert(`Unable to sign out: ${error.message}`);
+    } else {
+      router.replace("/login");
+    }
+  }
+
+  if (checkingAuth) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#176B45" />
+        <Text style={styles.loadingText}>Checking your account...</Text>
+      </View>
+    );
   }
 
   return (
@@ -44,6 +103,10 @@ export default function HomeScreen() {
           <Text style={styles.serviceName}>{service}</Text>
         </View>
       ))}
+
+      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <Text style={styles.logoutButtonText}>Sign Out</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -54,6 +117,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F7F4",
     padding: 20,
     paddingTop: 55,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#F3F7F4",
+  },
+  loadingText: {
+    color: "#176B45",
+    marginTop: 12,
   },
   title: {
     fontSize: 28,
@@ -109,5 +182,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
     color: "#183C2A",
+  },
+  logoutButton: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#176B45",
+    padding: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    marginTop: 12,
+    marginBottom: 30,
+  },
+  logoutButtonText: {
+    color: "#176B45",
+    fontWeight: "bold",
   },
 });
