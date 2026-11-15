@@ -3,13 +3,17 @@ import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { PortalHeader } from "../components/portal-header";
+import { PortalSymbol } from "../components/portal-symbol";
+import { PortalColors, PortalLayout } from "../constants/portal-theme";
 import { supabase } from "../lib/supabase";
 
 const sections = [
@@ -49,8 +53,11 @@ const validIdOptions = [
 ];
 
 export default function SignupScreen() {
+  const { width } = useWindowDimensions();
+  const wide = width >= 980;
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">(
     "success",
@@ -96,24 +103,40 @@ export default function SignupScreen() {
     } = {},
   ) {
     return (
-      <View key={key} style={styles.field}>
+      <View key={key} style={[styles.field, wide && styles.fieldWide]}>
         <Text style={styles.label}>
           {label}
           {options.optional ? " (Optional)" : ""}
         </Text>
 
         <TextInput
-          style={styles.input}
+          style={[styles.input, options.secure && styles.passwordInput]}
           value={form[key]}
           onChangeText={(value) => updateField(key, value)}
           placeholder={placeholder}
-          secureTextEntry={options.secure}
+          secureTextEntry={options.secure && !showPassword}
           keyboardType={options.keyboard ?? "default"}
           autoCapitalize={
-            options.keyboard === "email-address" ? "none" : "words"
+            options.keyboard === "email-address" || options.secure
+              ? "none"
+              : "words"
           }
           editable={!loading}
         />
+        {options.secure ? (
+          <Pressable
+            style={styles.passwordVisibility}
+            onPress={() => setShowPassword((visible) => !visible)}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+          >
+            <PortalSymbol
+              name={showPassword ? "eyeOff" : "eye"}
+              size={19}
+              color={PortalColors.muted}
+            />
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -125,7 +148,7 @@ export default function SignupScreen() {
     options: { label: string; value: string }[],
   ) {
     return (
-      <View style={styles.field} key={key}>
+      <View style={[styles.field, wide && styles.fieldWide]} key={key}>
         <Text style={styles.label}>{label}</Text>
 
         <View style={styles.pickerContainer}>
@@ -279,7 +302,7 @@ export default function SignupScreen() {
 
       setMessageType("success");
       setMessage("Account created! Opening your dashboard...");
-      router.replace("/");
+      router.replace("/dashboard");
     } catch (error) {
       setMessageType("error");
       setMessage(
@@ -293,30 +316,79 @@ export default function SignupScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={styles.brand}>eBarangay</Text>
-      <Text style={styles.subtitle}>Resident Services Portal</Text>
-      <Text style={styles.title}>Resident Registration</Text>
+    <View style={styles.screen}>
+      <PortalHeader
+        wide={wide}
+        actions={
+          <Pressable
+            style={styles.headerButton}
+            onPress={() => router.push("/login")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.headerButtonText}>Resident login</Text>
+          </Pressable>
+        }
+      />
 
-      <View style={styles.progressRow}>
-        {sections.map((section, index) => (
-          <View
-            key={section}
-            style={[
-              styles.progressSegment,
-              index <= step && styles.progressActive,
-            ]}
-          />
-        ))}
-      </View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.page, wide && styles.pageWide]}>
+          <View style={[styles.introPanel, wide && styles.introPanelWide]}>
+            <Text style={styles.introEyebrow}>JOIN EBARANGAY</Text>
+            <Text style={styles.introTitle}>Create your resident account.</Text>
+            <Text style={styles.introDescription}>
+              Complete the four sections to access online services for Barangay
+              Poblacion, Talisay City, Cebu.
+            </Text>
+            <View style={styles.introDivider} />
+            <View style={styles.introDetail}>
+              <PortalSymbol name="location" size={18} color={PortalColors.gold} />
+              <Text style={styles.introDetailText}>Barangay Poblacion · Talisay City, Cebu</Text>
+            </View>
+            <View style={styles.introDetail}>
+              <PortalSymbol name="shield" size={18} color={PortalColors.gold} />
+              <Text style={styles.introDetailText}>
+                Use your legal name and an email you can access.
+              </Text>
+            </View>
+          </View>
 
-      <Text style={styles.stepText}>Step {step + 1} of 4</Text>
-      <Text style={styles.sectionTitle}>{sections[step]}</Text>
+          <View style={styles.formCard}>
+            <View style={styles.formHeadingRow}>
+              <View style={styles.formHeadingCopy}>
+                <Text style={styles.formEyebrow}>RESIDENT REGISTRATION</Text>
+                <Text style={styles.title}>Create your account</Text>
+              </View>
+              <View style={styles.stepBadge}>
+                <Text style={styles.stepBadgeText}>{String(step + 1).padStart(2, "0")}</Text>
+                <Text style={styles.stepBadgeTotal}>/ 04</Text>
+              </View>
+            </View>
 
+            <Text style={styles.formNote}>
+              Your information is used to create your resident account. Review
+              each section before submitting.
+            </Text>
+
+            <View style={styles.progressRow}>
+              {sections.map((section, index) => (
+                <View
+                  key={section}
+                  style={[
+                    styles.progressSegment,
+                    index <= step && styles.progressActive,
+                  ]}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.stepText}>SECTION {step + 1} OF 4</Text>
+            <Text style={styles.sectionTitle}>{sections[step]}</Text>
+
+            <View style={styles.fieldGrid}>
       {step === 0 && (
         <>
           {field("full_name", "Full Legal Name", "Enter your full name")}
@@ -408,6 +480,7 @@ export default function SignupScreen() {
           })}
         </>
       )}
+            </View>
 
       {message ? (
         <Text
@@ -425,7 +498,7 @@ export default function SignupScreen() {
 
       <View style={styles.buttons}>
         {step > 0 && (
-          <TouchableOpacity
+          <Pressable
             style={styles.backButton}
             onPress={() => {
               setMessage("");
@@ -434,19 +507,19 @@ export default function SignupScreen() {
             disabled={loading}
           >
             <Text style={styles.backButtonText}>Back</Text>
-          </TouchableOpacity>
+          </Pressable>
         )}
 
         {step < 3 ? (
-          <TouchableOpacity
+          <Pressable
             style={styles.button}
             onPress={nextStep}
             disabled={loading}
           >
             <Text style={styles.buttonText}>Continue</Text>
-          </TouchableOpacity>
+          </Pressable>
         ) : (
-          <TouchableOpacity
+          <Pressable
             style={[styles.button, loading && styles.disabledButton]}
             onPress={handleSignup}
             disabled={loading}
@@ -456,159 +529,316 @@ export default function SignupScreen() {
             ) : (
               <Text style={styles.buttonText}>Create Account</Text>
             )}
-          </TouchableOpacity>
+          </Pressable>
         )}
       </View>
 
-      <TouchableOpacity
+      <Pressable
         style={styles.linkButton}
         onPress={() => router.replace("/login")}
         disabled={loading}
       >
         <Text style={styles.linkText}>Already have an account? Sign In</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      </Pressable>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F3F7F4",
+    backgroundColor: PortalColors.greenMist,
   },
-  container: {
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
     flexGrow: 1,
-    padding: 24,
-    paddingTop: 36,
-    paddingBottom: 48,
+    padding: 16,
+    paddingBottom: 36,
   },
-  brand: {
-    fontSize: 30,
-    fontWeight: "bold",
-    color: "#176B45",
-    textAlign: "center",
+  page: {
+    width: "100%",
+    maxWidth: PortalLayout.maxWidth,
+    alignSelf: "center",
+    gap: 16,
   },
-  subtitle: {
-    color: "#587164",
-    textAlign: "center",
-    marginTop: 5,
-    marginBottom: 24,
+  pageWide: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 24,
+  },
+  introPanel: {
+    backgroundColor: PortalColors.forest,
+    borderRadius: 22,
+    padding: 22,
+    overflow: "hidden",
+    minHeight: 210,
+  },
+  introPanelWide: {
+    flex: 0.85,
+    minHeight: 640,
+    padding: 30,
+    justifyContent: "center",
+  },
+  introEyebrow: {
+    color: PortalColors.gold,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    fontWeight: "800",
+    marginBottom: 12,
+  },
+  introTitle: {
+    color: PortalColors.white,
+    fontSize: 24,
+    lineHeight: 31,
+    fontWeight: "800",
+    maxWidth: 360,
+  },
+  introDescription: {
+    color: "#D8E4DB",
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 9,
+  },
+  introDivider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    marginVertical: 17,
+  },
+  introDetail: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginTop: 9,
+  },
+  introDetailText: {
+    color: "#E4ECE6",
+    fontSize: 12,
+    lineHeight: 18,
+    flex: 1,
+  },
+  formCard: {
+    flex: 1.6,
+    backgroundColor: PortalColors.white,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: PortalColors.border,
+    padding: 21,
+    shadowColor: PortalColors.forest,
+    shadowOpacity: 0.05,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
+  },
+  formHeadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  formHeadingCopy: {
+    flex: 1,
+  },
+  formEyebrow: {
+    color: PortalColors.green,
+    fontSize: 10,
+    letterSpacing: 1.3,
+    fontWeight: "800",
+    marginBottom: 6,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#183C2A",
+    color: PortalColors.ink,
+    fontSize: 25,
+    lineHeight: 31,
+    fontWeight: "800",
+  },
+  stepBadge: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 3,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: PortalColors.greenSoft,
+  },
+  stepBadgeText: {
+    color: PortalColors.green,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  stepBadgeTotal: {
+    color: PortalColors.muted,
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  formNote: {
+    color: PortalColors.muted,
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: 9,
   },
   progressRow: {
     flexDirection: "row",
     gap: 6,
-    marginTop: 20,
+    marginTop: 19,
   },
   progressSegment: {
     flex: 1,
     height: 5,
     borderRadius: 5,
-    backgroundColor: "#D5E2D9",
+    backgroundColor: "#DFE8E1",
   },
   progressActive: {
-    backgroundColor: "#176B45",
+    backgroundColor: PortalColors.green,
   },
   stepText: {
-    color: "#587164",
-    marginTop: 12,
-    fontSize: 13,
+    color: PortalColors.muted,
+    marginTop: 17,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#176B45",
-    marginTop: 8,
-    marginBottom: 20,
+    fontSize: 19,
+    fontWeight: "800",
+    color: PortalColors.ink,
+    marginTop: 5,
+    marginBottom: 15,
+  },
+  fieldGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
   },
   field: {
-    marginBottom: 16,
+    width: "100%",
+    marginBottom: 3,
+    position: "relative",
+  },
+  fieldWide: {
+    width: "48%",
+    minWidth: 220,
+    flexGrow: 1,
   },
   label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#183C2A",
-    marginBottom: 8,
+    fontSize: 12,
+    fontWeight: "700",
+    color: PortalColors.ink,
+    marginBottom: 7,
   },
   input: {
-    backgroundColor: "#FFFFFF",
+    width: "100%",
+    minHeight: 48,
+    backgroundColor: "#FBFCFB",
     borderWidth: 1,
-    borderColor: "#D5E2D9",
-    borderRadius: 10,
-    padding: 14,
-    fontSize: 16,
+    borderColor: PortalColors.border,
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: PortalColors.ink,
+  },
+  passwordInput: {
+    paddingRight: 50,
+  },
+  passwordVisibility: {
+    position: "absolute",
+    right: 3,
+    top: 24,
+    width: 44,
+    height: 46,
+    alignItems: "center",
+    justifyContent: "center",
   },
   pickerContainer: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#FBFCFB",
     borderWidth: 1,
-    borderColor: "#D5E2D9",
-    borderRadius: 10,
+    borderColor: PortalColors.border,
+    borderRadius: 11,
     overflow: "hidden",
     justifyContent: "center",
-    minHeight: 52,
+    minHeight: 48,
   },
   picker: {
     width: "100%",
-    color: "#183C2A",
+    color: PortalColors.ink,
   },
   message: {
     padding: 12,
-    borderRadius: 8,
-    marginBottom: 14,
+    borderRadius: 10,
+    marginTop: 14,
+    fontSize: 13,
+    lineHeight: 19,
   },
   successMessage: {
-    backgroundColor: "#DDF3E5",
-    color: "#176B45",
+    backgroundColor: PortalColors.greenSoft,
+    color: PortalColors.green,
   },
   errorMessage: {
-    backgroundColor: "#FCE7E7",
-    color: "#B42318",
+    backgroundColor: PortalColors.dangerSoft,
+    color: PortalColors.danger,
   },
   buttons: {
     flexDirection: "row",
-    gap: 12,
-    marginTop: 8,
+    gap: 11,
+    marginTop: 20,
   },
   button: {
     flex: 1,
-    backgroundColor: "#176B45",
-    padding: 16,
-    borderRadius: 10,
+    minHeight: 48,
+    backgroundColor: PortalColors.green,
+    paddingHorizontal: 14,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   backButton: {
     flex: 1,
-    padding: 16,
-    borderRadius: 10,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#176B45",
+    borderColor: PortalColors.green,
     alignItems: "center",
     justifyContent: "center",
   },
   backButtonText: {
-    color: "#176B45",
-    fontWeight: "bold",
+    color: PortalColors.green,
+    fontWeight: "800",
+    fontSize: 13,
   },
   disabledButton: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   buttonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "bold",
+    color: PortalColors.white,
+    fontSize: 13,
+    fontWeight: "800",
   },
   linkButton: {
-    padding: 16,
+    padding: 13,
     alignItems: "center",
+    marginTop: 5,
   },
   linkText: {
-    color: "#176B45",
-    fontWeight: "600",
+    color: PortalColors.green,
+    fontWeight: "700",
     textAlign: "center",
+    fontSize: 12,
+  },
+  headerButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 11,
+    backgroundColor: PortalColors.greenSoft,
+  },
+  headerButtonText: {
+    color: PortalColors.forest,
+    fontSize: 13,
+    fontWeight: "800",
   },
 });

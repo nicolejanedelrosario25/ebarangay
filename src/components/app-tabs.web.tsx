@@ -7,6 +7,7 @@ import {
   TabTriggerSlotProps,
 } from "expo-router/ui";
 
+import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { MaxContentWidth, Spacing } from "@/constants/theme";
@@ -39,8 +40,10 @@ export function TabButton({
   isFocused,
   ...props
 }: TabTriggerSlotProps) {
+  const pressableProps = props as ComponentProps<typeof Pressable>;
+
   return (
-    <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
+    <Pressable {...pressableProps} style={({ pressed }) => pressed && styles.pressed}>
       <ThemedView
         type={isFocused ? "backgroundSelected" : "backgroundElement"}
         style={styles.tabButtonView}
