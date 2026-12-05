@@ -11,8 +11,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-import { PortalHeader } from "../components/portal-header";
-import { PortalSymbol } from "../components/portal-symbol";
+import { PortalHeader } from "../components/portal/portal-header";
+import { PortalSymbol } from "../components/portal/portal-symbol";
 import { documentRequestOptions } from "../constants/service-catalog";
 import { PortalColors } from "../constants/portal-theme";
 import { supabase } from "../lib/supabase";
@@ -40,13 +40,19 @@ export default function LoginScreen() {
     setMessage("");
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
 
       if (error) {
         setMessage(error.message);
+        return;
+      }
+
+      const role = data.user?.app_metadata?.role;
+      if (role === "staff" || role === "admin") {
+        router.replace("/staff-dashboard");
         return;
       }
 
@@ -143,7 +149,7 @@ export default function LoginScreen() {
               <Text style={styles.formEyebrow}>WELCOME BACK</Text>
               <Text style={styles.title}>Resident login</Text>
               <Text style={styles.formDescription}>
-                Use the email address and password linked to your resident account.
+                Use the email address and password linked to your eBarangay account.
               </Text>
 
               {message ? (

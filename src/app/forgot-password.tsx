@@ -12,8 +12,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-import { PortalHeader } from "../components/portal-header";
-import { PortalSymbol } from "../components/portal-symbol";
+import { PortalHeader } from "../components/portal/portal-header";
+import { PortalSymbol } from "../components/portal/portal-symbol";
 import { PortalColors } from "../constants/portal-theme";
 import { supabase } from "../lib/supabase";
 

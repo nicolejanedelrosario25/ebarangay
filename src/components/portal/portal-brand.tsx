@@ -1,7 +1,7 @@
 import { Link } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { PortalColors } from "../constants/portal-theme";
+import { PortalColors } from "../../constants/portal-theme";
 
 type PortalBrandProps = {
   compact?: boolean;

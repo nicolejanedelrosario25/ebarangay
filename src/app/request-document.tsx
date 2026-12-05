@@ -11,8 +11,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-import { PortalHeader } from "../components/portal-header";
-import { PortalSymbol } from "../components/portal-symbol";
+import { PortalHeader } from "../components/portal/portal-header";
+import { PortalSymbol } from "../components/portal/portal-symbol";
 import {
   documentRequestOptions,
   getDocumentRequestLabel,
