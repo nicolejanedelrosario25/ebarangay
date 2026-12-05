@@ -12,8 +12,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { supabase } from "../lib/supabase";
-import { PortalHeader } from "../components/portal-header";
-import { PortalSymbol, type PortalSymbolName } from "../components/portal-symbol";
+import { PortalHeader } from "../components/portal/portal-header";
+import { PortalSymbol, type PortalSymbolName } from "../components/portal/portal-symbol";
+import { ResidentNotifications } from "../components/portal/resident-notifications";
 import { PortalColors, PortalLayout } from "../constants/portal-theme";
 
 export default function DashboardScreen() {
@@ -38,14 +39,19 @@ export default function DashboardScreen() {
           return;
         }
 
+        const role = user.app_metadata?.role;
+        if (role === "staff" || role === "admin") {
+          setLoading(true);
+          router.replace("/staff-dashboard");
+          return;
+        }
+
         setUserEmail(user.email ?? "");
         setResidentName(user.user_metadata?.full_name ?? "");
+        setLoading(false);
       })
       .catch(() => {
         if (isActive) router.replace("/login");
-      })
-      .finally(() => {
-        if (isActive) setLoading(false);
       });
 
     const {
@@ -54,6 +60,13 @@ export default function DashboardScreen() {
       if (!session) {
         router.replace("/login");
       } else {
+        const role = session.user.app_metadata?.role;
+        if (role === "staff" || role === "admin") {
+          setLoading(true);
+          router.replace("/staff-dashboard");
+          return;
+        }
+
         setUserEmail(session.user.email ?? "");
         setResidentName(session.user.user_metadata?.full_name ?? "");
       }
@@ -140,6 +153,9 @@ export default function DashboardScreen() {
         />
 
         <View style={[styles.content, wide && styles.contentWide]}>
+          <View style={styles.topNotifications}>
+            <ResidentNotifications onViewRequests={handleViewDocumentRequests} />
+          </View>
           <View style={[styles.hero, wide && styles.heroWide]}>
             <View style={styles.heroCopy}>
               <View style={styles.eyebrow}>
@@ -262,26 +278,6 @@ export default function DashboardScreen() {
                 </Pressable>
               </View>
 
-              <View style={styles.noticeCard}>
-                <View style={styles.sideCardHeading}>
-                  <View style={styles.noticeIcon}>
-                    <PortalSymbol name="bell" size={20} color={PortalColors.forest} />
-                  </View>
-                  <Text style={styles.sideCardTitle}>Notifications</Text>
-                </View>
-                <Text style={styles.noticeText}>
-                  A notification feed is not connected yet. Check your request
-                  and complaint pages for their latest status.
-                </Text>
-                <Pressable
-                  style={styles.noticeLink}
-                  onPress={handleViewDocumentRequests}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.noticeLinkText}>View request updates</Text>
-                  <PortalSymbol name="arrow" size={16} color={PortalColors.green} />
-                </Pressable>
-              </View>
             </View>
           </View>
         </View>
@@ -435,6 +431,9 @@ const styles = StyleSheet.create({
     color: PortalColors.forest,
     fontWeight: "700",
     fontSize: 13,
+  },
+  topNotifications: {
+    marginBottom: 20,
   },
   hero: {
     overflow: "hidden",

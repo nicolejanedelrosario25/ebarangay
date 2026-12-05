@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { PortalColors, PortalLayout } from "../constants/portal-theme";
+import { PortalColors, PortalLayout } from "../../constants/portal-theme";
 import { PortalBrand } from "./portal-brand";
 
 type PortalHeaderProps = {

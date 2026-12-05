@@ -43,7 +43,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "staff:provision": "node --env-file=.env.staff.local scripts/provision-staff-user.mjs"
   },
   "private": true
 }
