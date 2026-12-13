@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { PortalHeader } from "../components/portal/portal-header";
+import { PublishAnnouncement } from "../components/portal/publish-announcement";
 import { PortalSymbol } from "../components/portal/portal-symbol";
 import { getDocumentRequestLabel } from "../constants/service-catalog";
 import { PortalColors, PortalLayout } from "../constants/portal-theme";
@@ -480,6 +481,7 @@ export default function StaffDashboardScreen() {
             </View>
           </View>
 
+          <PublishAnnouncement />
           <View style={[styles.metrics, cardWide && styles.metricsWide]}>
             <MetricCard
               icon="document"
