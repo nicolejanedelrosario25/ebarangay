@@ -15,6 +15,7 @@ import { supabase } from "../lib/supabase";
 import { PortalHeader } from "../components/portal/portal-header";
 import { PortalSymbol, type PortalSymbolName } from "../components/portal/portal-symbol";
 import { ResidentNotifications } from "../components/portal/resident-notifications";
+import { Announcements } from "../components/portal/announcements";
 import { PortalColors, PortalLayout } from "../constants/portal-theme";
 
 export default function DashboardScreen() {
@@ -155,6 +156,9 @@ export default function DashboardScreen() {
         <View style={[styles.content, wide && styles.contentWide]}>
           <View style={styles.topNotifications}>
             <ResidentNotifications onViewRequests={handleViewDocumentRequests} />
+          </View>
+          <View style={styles.topNotifications}>
+            <Announcements />
           </View>
           <View style={[styles.hero, wide && styles.heroWide]}>
             <View style={styles.heroCopy}>
