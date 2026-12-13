@@ -1,8 +1,11 @@
-import { useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PortalColors } from "../../constants/portal-theme";
 import { supabase } from "../../lib/supabase";
+
+type Notice = { id: string; title: string; body: string; is_published: boolean };
 
 export function PublishAnnouncement() {
   const [expanded, setExpanded] = useState(false);
@@ -11,6 +14,52 @@ export function PublishAnnouncement() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const submitting = useRef(false);
+  const [history, setHistory] = useState<Notice[]>([]);
+  const [historyStatus, setHistoryStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [editing, setEditing] = useState<string>();
+  const [confirmDelete, setConfirmDelete] = useState<string>();
+
+  const loadHistory = useCallback(async () => {
+    setHistoryStatus("loading");
+    try {
+      const { data, error } = await supabase.schema("public").from("announcements")
+        .select("id, title, body, is_published")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      setHistory(data ?? []);
+      setHistoryStatus("ready");
+    } catch {
+      setHistoryStatus("error");
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void loadHistory(); }, [loadHistory]));
+
+  async function changeNotice(notice: Notice, remove: boolean) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setFeedback(undefined);
+    try {
+      const table = supabase.schema("public").from("announcements");
+      const now = new Date().toISOString();
+      const query = remove ? table.delete() : table.update({
+        is_published: !notice.is_published,
+        published_at: notice.is_published ? null : now,
+        updated_at: now,
+      });
+      const { error } = await query.eq("id", notice.id).select("id").single();
+      if (error) throw new Error(error.message);
+      setConfirmDelete(undefined);
+      setFeedback({ text: remove ? "Announcement deleted." : "Publication status updated." });
+      await loadHistory();
+    } catch (error) {
+      setFeedback({ text: error instanceof Error ? error.message : "Unable to update the announcement.", error: true });
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }
 
   async function publish() {
     if (submitting.current || !title.trim() || !body.trim()) return;
@@ -22,9 +71,13 @@ export function PublishAnnouncement() {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user) throw new Error("Sign in again before publishing.");
 
-      const { error } = await supabase.schema("public").from("announcements").insert({
-        title: title.trim(),
-        body: body.trim(),
+      const table = supabase.schema("public").from("announcements");
+      const fields = { title: title.trim(), body: body.trim() };
+      const { error } = editing
+        ? await table.update({ ...fields, updated_at: new Date().toISOString() })
+            .eq("id", editing).select("id").single()
+        : await table.insert({
+        ...fields,
         is_published: true,
         published_at: new Date().toISOString(),
         created_by: user.id,
@@ -33,7 +86,9 @@ export function PublishAnnouncement() {
       setTitle("");
       setBody("");
       setExpanded(false);
-      setFeedback({ text: "Announcement published. Residents can see it on their dashboard." });
+      setFeedback({ text: editing ? "Changes saved." : "Announcement published." });
+      setEditing(undefined);
+      await loadHistory();
     } catch (error) {
       setFeedback({
         text: error instanceof Error ? error.message : "Unable to publish. Try again.",
@@ -53,7 +108,12 @@ export function PublishAnnouncement() {
           accessibilityRole="button"
           accessibilityState={{ expanded, disabled: saving }}
           disabled={saving}
-          onPress={() => setExpanded((open) => !open)}
+          onPress={() => {
+            setEditing(undefined);
+            setTitle("");
+            setBody("");
+            setExpanded(!expanded);
+          }}
           style={styles.secondary}
         >
           <Text style={styles.label}>{expanded ? "Close editor" : "New announcement"}</Text>
@@ -73,10 +133,60 @@ export function PublishAnnouncement() {
             onPress={() => void publish()}
             style={[styles.primary, (saving || !title.trim() || !body.trim()) && styles.disabled]}
           >
-            <Text style={styles.buttonText}>{saving ? "Publishing…" : "Publish announcement"}</Text>
+            <Text style={styles.buttonText}>{saving ? "Saving…" : editing ? "Save changes" : "Publish announcement"}</Text>
           </Pressable>
         </>
       )}
+      <Text accessibilityRole="header" style={styles.heading}>Announcement history</Text>
+      {historyStatus === "loading" && <Text style={styles.label}>Loading announcements…</Text>}
+      {historyStatus === "error" && (
+        <Pressable accessibilityRole="button" onPress={() => void loadHistory()} style={styles.secondary}>
+          <Text style={styles.label}>Unable to load history. Retry</Text>
+        </Pressable>
+      )}
+      {historyStatus === "ready" && history.length === 0 && <Text style={styles.label}>No announcements yet.</Text>}
+      {historyStatus === "ready" && history.map((notice) => (
+        <View key={notice.id} style={styles.historyItem}>
+          <View style={styles.actions}>
+            <Text accessibilityRole="header" style={styles.noticeTitle}>{notice.title}</Text>
+            <Text style={[styles.badge, notice.is_published && styles.publishedBadge]}>
+              {notice.is_published ? "Published" : "Unpublished"}
+            </Text>
+          </View>
+          <Text numberOfLines={2}>{notice.body}</Text>
+          {confirmDelete === notice.id ? (
+            <>
+              <Text style={styles.error}>Permanently delete this announcement?</Text>
+              <View style={styles.actions}>
+                <Pressable accessibilityRole="button" disabled={saving} style={styles.secondary} onPress={() => setConfirmDelete(undefined)}>
+                  <Text style={styles.label}>Cancel</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={saving} style={styles.secondary} onPress={() => void changeNotice(notice, true)}>
+                  <Text style={styles.error}>Confirm delete</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" disabled={saving} style={styles.secondary} onPress={() => {
+                setEditing(notice.id);
+                setTitle(notice.title);
+                setBody(notice.body);
+                setExpanded(true);
+                setFeedback({ text: `Editing “${notice.title}” in the editor above.` });
+              }}>
+                <Text style={styles.label}>Edit</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={saving} style={styles.secondary} onPress={() => void changeNotice(notice, false)}>
+                <Text style={styles.label}>{notice.is_published ? "Unpublish" : "Publish"}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={saving || editing === notice.id} style={styles.secondary} onPress={() => setConfirmDelete(notice.id)}>
+                <Text style={styles.error}>Delete</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      ))}
       {feedback && (
         <Text accessibilityRole="alert" style={[styles.label, feedback.error && styles.error]}>
           {feedback.text}
@@ -109,4 +219,15 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   buttonText: { color: PortalColors.white, fontWeight: "700" },
   error: { color: PortalColors.danger },
+  historyItem: {
+    borderWidth: 1, borderColor: PortalColors.border, borderRadius: 12,
+    backgroundColor: PortalColors.greenMist, padding: 14, gap: 10,
+  },
+  noticeTitle: { color: PortalColors.ink, fontSize: 16, fontWeight: "700", flexShrink: 1 },
+  badge: {
+    backgroundColor: PortalColors.white, color: PortalColors.muted, fontWeight: "700",
+    fontSize: 12, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4,
+  },
+  publishedBadge: { backgroundColor: PortalColors.greenSoft, color: PortalColors.green },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
 });

@@ -15,7 +15,6 @@ import {
 } from "react-native";
 
 import { PortalHeader } from "../components/portal/portal-header";
-import { PublishAnnouncement } from "../components/portal/publish-announcement";
 import { PortalSymbol } from "../components/portal/portal-symbol";
 import { getDocumentRequestLabel } from "../constants/service-catalog";
 import { PortalColors, PortalLayout } from "../constants/portal-theme";
@@ -481,7 +480,18 @@ export default function StaffDashboardScreen() {
             </View>
           </View>
 
-          <PublishAnnouncement />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/staff-announcements")}
+            style={styles.announcementShortcut}
+          >
+            <PortalSymbol name="complaint" size={22} color={PortalColors.green} />
+            <View style={styles.announcementShortcutCopy}>
+              <Text style={styles.announcementShortcutTitle}>Manage announcements</Text>
+              <Text style={styles.announcementShortcutDescription}>Publish notices and manage announcement history.</Text>
+            </View>
+            <PortalSymbol name="arrow" size={18} color={PortalColors.green} />
+          </Pressable>
           <View style={[styles.metrics, cardWide && styles.metricsWide]}>
             <MetricCard
               icon="document"
@@ -1741,6 +1751,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
+  announcementShortcut: {
+    marginVertical: 16, padding: 16, flexDirection: "row", alignItems: "center",
+    gap: 12, borderRadius: 16, backgroundColor: PortalColors.white,
+    borderWidth: 1, borderColor: PortalColors.border,
+  },
+  announcementShortcutCopy: { flex: 1 },
+  announcementShortcutTitle: { color: PortalColors.forest, fontSize: 16, fontWeight: "800" },
+  announcementShortcutDescription: { color: PortalColors.muted, fontSize: 13, marginTop: 4 },
   headerAction: {
     backgroundColor: PortalColors.greenSoft,
     paddingHorizontal: 14,
